@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dice Fairness Tester</title>
+    <style>
+        :root {
+            --bg: #0f1117;
+            --surface: #1a1d27;
+            --surface2: #242835;
+            --border: #2e3345;
+            --text: #e4e6f0;
+            --text-dim: #8b8fa3;
+            --accent: #6c8cff;
+            --accent-dim: rgba(108, 140, 255, 0.15);
+            --green: #4ade80;
+            --red: #f87171;
+            --yellow: #fbbf24;
+            --orange: #fb923c;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 24px 16px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+
+        header h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        header p {
+            color: var(--text-dim);
+            margin-top: 4px;
+            font-size: 0.9rem;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 16px;
+        }
+
+        .card h2 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-size: 0.8rem;
+        }
+
+        /* Die selector */
+        .die-selector {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .die-btn {
+            background: var(--surface2);
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            padding: 8px 16px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .die-btn:hover { border-color: var(--accent); }
+        .die-btn.active {
+            border-color: var(--accent);
+            background: var(--accent-dim);
+            color: var(--accent);
+        }
+
+        /* Roll input */
+        .roll-input-row {
+            display: flex;
+            gap: 8px;
+            align-items: stretch;
+        }
+
+        .roll-input-row input {
+            flex: 1;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-size: 1.2rem;
+            padding: 10px 14px;
+            text-align: center;
+            outline: none;
+            font-weight: 600;
+        }
+
+        .roll-input-row input:focus { border-color: var(--accent); }
+
+        .roll-input-row input::placeholder { color: var(--text-dim); font-weight: 400; }
+
+        .btn {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 20px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.15s;
+        }
+
+        .btn:hover { opacity: 0.85; }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-dim);
+        }
+
+        .btn-outline:hover { border-color: var(--text-dim); color: var(--text); }
+
+        .btn-danger {
+            background: transparent;
+            border: 1px solid var(--red);
+            color: var(--red);
+        }
+
+        .btn-danger:hover { background: rgba(248, 113, 113, 0.1); }
+
+        .actions-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+
+        /* Roll history */
+        .roll-history {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+
+        .roll-chip {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 2px 8px;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+
+        /* Stats grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+        }
+
+        .stat-item {
+            background: var(--surface2);
+            border-radius: 8px;
+            padding: 14px;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-top: 2px;
+        }
+
+        /* Verdict */
+        .verdict {
+            text-align: center;
+            padding: 16px;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-top: 8px;
+        }
+
+        .verdict.fair { background: rgba(74, 222, 128, 0.1); color: var(--green); border: 1px solid rgba(74, 222, 128, 0.3); }
+        .verdict.unfair { background: rgba(248, 113, 113, 0.1); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.3); }
+        .verdict.uncertain { background: rgba(251, 191, 36, 0.1); color: var(--yellow); border: 1px solid rgba(251, 191, 36, 0.3); }
+
+        /* Chart */
+        .chart-container {
+            position: relative;
+            height: 250px;
+            margin-top: 8px;
+        }
+
+        /* Table */
+        .face-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+
+        .face-table th {
+            text-align: left;
+            padding: 8px 6px;
+            color: var(--text-dim);
+            border-bottom: 1px solid var(--border);
+            font-weight: 500;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .face-table td {
+            padding: 6px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .face-table tr:last-child td { border-bottom: none; }
+
+        .face-bar {
+            height: 6px;
+            background: var(--accent);
+            border-radius: 3px;
+            transition: width 0.3s;
+        }
+
+        .face-bar-expected {
+            height: 2px;
+            background: var(--yellow);
+            border-radius: 1px;
+            margin-top: 2px;
+        }
+
+        /* Paste area */
+        .paste-area {
+            margin-top: 10px;
+        }
+
+        .paste-area textarea {
+            width: 100%;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            padding: 10px;
+            font-size: 0.9rem;
+            resize: vertical;
+            min-height: 60px;
+            outline: none;
+            font-family: inherit;
+        }
+
+        .paste-area textarea:focus { border-color: var(--accent); }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            .container { padding: 16px 12px; }
+            header h1 { font-size: 1.4rem; }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        .hidden { display: none; }
+
+        .roll-count-badge {
+            display: inline-block;
+            background: var(--accent-dim);
+            color: var(--accent);
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎲 Dice Fairness Tester</h1>
+            <p>Introduce tiradas y determina si tu dado es justo</p>
+        </header>
+
+        <!-- Die type -->
+        <div class="card">
+            <h2>Tipo de dado</h2>
+            <div class="die-selector" id="dieSelector"></div>
+        </div>
+
+        <!-- Roll input -->
+        <div class="card">
+            <h2>Tiradas <span class="roll-count-badge" id="rollCount">0</span></h2>
+            <div class="roll-input-row">
+                <input type="number" id="rollInput" placeholder="Resultado" min="1" autofocus>
+                <button class="btn" id="addBtn">Añadir</button>
+            </div>
+            <div class="actions-row">
+                <button class="btn btn-outline" id="undoBtn" disabled>↩ Deshacer</button>
+                <button class="btn btn-danger" id="clearBtn" disabled>🗑 Limpiar</button>
+                <button class="btn btn-outline" id="pasteToggle">📋 Pegar múltiples</button>
+            </div>
+            <div class="paste-area hidden" id="pasteArea">
+                <textarea id="pasteInput" placeholder="Pega tiradas separadas por comas, espacios o saltos de línea&#10;Ej: 3 5 2 8 1 6 4 7 3 5"></textarea>
+                <button class="btn" id="pasteBtn" style="margin-top:6px;">Cargar tiradas</button>
+            </div>
+            <div class="roll-history" id="rollHistory"></div>
+        </div>
+
+        <!-- Results -->
+        <div id="resultsSection" class="hidden">
+            <div class="card">
+                <h2>Veredicto</h2>
+                <div class="verdict" id="verdict"></div>
+            </div>
+
+            <div class="card">
+                <h2>Estadísticas</h2>
+                <div class="stats-grid" id="statsGrid"></div>
+            </div>
+
+            <div class="card">
+                <h2>Distribución de caras</h2>
+                <div class="chart-container">
+                    <canvas id="chart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Detalle por cara</h2>
+                <table class="face-table">
+                    <thead>
+                        <tr>
+                            <th>Cara</th>
+                            <th>Obs.</th>
+                            <th>Esperado</th>
+                            <th>Desv.</th>
+                            <th>IC 95%</th>
+                            <th>Distribución</th>
+                        </tr>
+                    </thead>
+                    <tbody id="faceTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- State ---
+        const DICE_TYPES = [4, 6, 8, 10, 12, 20, 100];
+        let selectedDie = 20;
+        let rolls = [];
+
+        // --- Init ---
+        const dieSelector = document.getElementById('dieSelector');
+        DICE_TYPES.forEach(sides => {
+            const btn = document.createElement('button');
+            btn.className = 'die-btn' + (sides === selectedDie ? ' active' : '');
+            btn.textContent = `d${sides}`;
+            btn.onclick = () => selectDie(sides);
+            dieSelector.appendChild(btn);
+        });
+
+        function selectDie(sides) {
+            selectedDie = sides;
+            document.querySelectorAll('.die-btn').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+            const input = document.getElementById('rollInput');
+            input.max = sides;
+            input.placeholder = `1 - ${sides}`;
+            // Validate existing rolls
+            const invalid = rolls.filter(r => r < 1 || r > sides);
+            if (invalid.length > 0) {
+                if (confirm(`Tienes ${invalid.length} tirada(s) fuera del rango 1-${sides}. ¿Limpiar tiradas?`)) {
+                    rolls = [];
+                }
+            }
+            update();
+        }
+
+        // --- Roll input ---
+        const rollInput = document.getElementById('rollInput');
+        const addBtn = document.getElementById('addBtn');
+        const undoBtn = document.getElementById('undoBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const pasteToggle = document.getElementById('pasteToggle');
+        const pasteArea = document.getElementById('pasteArea');
+        const pasteInput = document.getElementById('pasteInput');
+        const pasteBtn = document.getElementById('pasteBtn');
+
+        addBtn.onclick = () => addRoll();
+        rollInput.addEventListener('keydown', e => {
+            if (e.key === 'Enter') addRoll();
+        });
+
+        undoBtn.onclick = () => {
+            rolls.pop();
+            update();
+        };
+
+        clearBtn.onclick = () => {
+            if (confirm('¿Borrar todas las tiradas?')) {
+                rolls = [];
+                update();
+            }
+        };
+
+        pasteToggle.onclick = () => {
+            pasteArea.classList.toggle('hidden');
+        };
+
+        pasteBtn.onclick = () => {
+            const text = pasteInput.value.trim();
+            if (!text) return;
+            const nums = text.split(/[\s,;\n]+/).map(Number).filter(n => !isNaN(n));
+            const valid = nums.filter(n => n >= 1 && n <= selectedDie);
+            const invalid = nums.length - valid.length;
+            if (invalid > 0) {
+                alert(`${invalid} valor(es) fuera de rango ignorado(s) (deben ser 1-${selectedDie})`);
+            }
+            rolls.push(...valid);
+            pasteInput.value = '';
+            update();
+        };
+
+        function addRoll() {
+            const val = parseInt(rollInput.value);
+            if (isNaN(val) || val < 1 || val > selectedDie) {
+                rollInput.style.borderColor = 'var(--red)';
+                setTimeout(() => rollInput.style.borderColor = '', 500);
+                return;
+            }
+            rolls.push(val);
+            rollInput.value = '';
+            rollInput.focus();
+            update();
+        }
+
+        // --- Statistics ---
+        function chiSquarePValue(x, df) {
+            // Regularized incomplete gamma function for chi-square p-value
+            if (x <= 0) return 1;
+            if (df <= 0) return 0;
+
+            const a = df / 2;
+            const x2 = x / 2;
+
+            if (x2 >= a + 1) {
+                // Use continued fraction for upper tail
+                return Math.min(1, Math.max(0, gammaRegCF(a, x2)));
+            } else {
+                // Series expansion for lower tail
+                let sum = 1;
+                let term = 1;
+                for (let n = 1; n < 200; n++) {
+                    term *= x2 / (a + n);
+                    sum += term;
+                    if (Math.abs(term) < 1e-12) break;
+                }
+                const logGamma = lnGamma(a);
+                const logPrefix = a * Math.log(x2) - x2 - logGamma;
+                const lower = Math.exp(logPrefix) * sum;
+                if (lower <= 1) {
+                    return 1 - lower;
+                } else {
+                    // Series overflowed, use CF instead
+                    return Math.min(1, Math.max(0, gammaRegCF(a, x2)));
+                }
+            }
+        }
+
+        function gammaRegCF(a, x) {
+            // Continued fraction for upper regularized incomplete gamma
+            let b = x + 1 - a;
+            let c = 1e30;
+            let d = 1 / b;
+            let h = d;
+            for (let i = 1; i <= 200; i++) {
+                const an = -i * (i - a);
+                b += 2;
+                d = an * d + b;
+                if (Math.abs(d) < 1e-30) d = 1e-30;
+                c = b + an / c;
+                if (Math.abs(c) < 1e-30) c = 1e-30;
+                d = 1 / d;
+                const del = d * c;
+                h *= del;
+                if (Math.abs(del - 1) < 1e-12) break;
+            }
+            const logGamma = lnGamma(a);
+            return Math.exp(a * Math.log(x) - x - logGamma) * h;
+        }
+
+        function lnGamma(z) {
+            // Stirling series approximation (Lanczos)
+            const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028,
+                771.32342877765313, -176.61502916214059, 12.507343278686905,
+                -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+            if (z < 0.5) {
+                return Math.log(Math.PI / Math.sin(Math.PI * z)) - lnGamma(1 - z);
+            }
+            z -= 1;
+            let x = c[0];
+            for (let i = 1; i < 9; i++) x += c[i] / (z + i);
+            const t = z + 7.5;
+            return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + x;
+        }
+
+        function computeStats() {
+            const n = rolls.length;
+            const k = selectedDie;
+            const expected = n / k;
+
+            // Frequency map
+            const freq = {};
+            for (let i = 1; i <= k; i++) freq[i] = 0;
+            rolls.forEach(r => freq[r]++);
+
+            // SSE
+            let sse = 0;
+            for (let i = 1; i <= k; i++) {
+                sse += (freq[i] - expected) ** 2;
+            }
+
+            // Chi-square
+            let chi2 = 0;
+            for (let i = 1; i <= k; i++) {
+                if (expected > 0) chi2 += (freq[i] - expected) ** 2 / expected;
+            }
+
+            const df = k - 1;
+            const pValue = n > 0 ? chiSquarePValue(chi2, df) : 1;
+
+            // Per-face 95% confidence interval (Wilson score for proportions)
+            const faces = [];
+            for (let i = 1; i <= k; i++) {
+                const p = freq[i] / n;
+                const se = Math.sqrt(p * (1 - p) / n);
+                const z = 1.96;
+                const ci_lo = Math.max(0, p - z * se);
+                const ci_hi = Math.min(1, p + z * se);
+                faces.push({
+                    face: i,
+                    observed: freq[i],
+                    expected: expected,
+                    deviation: freq[i] - expected,
+                    pct: p,
+                    expectedPct: 1 / k,
+                    ci_lo,
+                    ci_hi
+                });
+            }
+
+            return { n, k, expected, sse, chi2, df, pValue, faces, freq };
+        }
+
+        // --- Render ---
+        function update() {
+            document.getElementById('rollCount').textContent = rolls.length;
+            undoBtn.disabled = rolls.length === 0;
+            clearBtn.disabled = rolls.length === 0;
+
+            // Roll history chips
+            const history = document.getElementById('rollHistory');
+            const showRolls = rolls.slice(-80);
+            history.innerHTML = showRolls.map(r =>
+                `<span class="roll-chip">${r}</span>`
+            ).join('');
+            if (rolls.length > 80) {
+                history.innerHTML = `<span class="roll-chip" style="color:var(--text-dim)">...+${rolls.length - 80} más</span>` + history.innerHTML;
+            }
+
+            const section = document.getElementById('resultsSection');
+            if (rolls.length === 0) {
+                section.classList.add('hidden');
+                return;
+            }
+            section.classList.remove('hidden');
+
+            const stats = computeStats();
+
+            // Verdict
+            const verdict = document.getElementById('verdict');
+            if (stats.n < 30) {
+                verdict.className = 'verdict uncertain';
+                verdict.innerHTML = `⚠️ Pocos datos (${stats.n} tiradas). Se recomiendan al menos ${Math.max(5 * stats.k, 30)} tiradas para resultados fiables.`;
+            } else if (stats.pValue < 0.01) {
+                verdict.className = 'verdict unfair';
+                verdict.innerHTML = `❌ Dado probablemente <strong>injusto</strong> (p = ${stats.pValue.toFixed(4)} < 0.01). La distribución observada difiere significativamente de la esperada.`;
+            } else if (stats.pValue < 0.05) {
+                verdict.className = 'verdict unfair';
+                verdict.innerHTML = `⚠️ Sospechoso — posible <strong>sesgo</strong> (p = ${stats.pValue.toFixed(4)} < 0.05). Considera más tiradas para confirmar.`;
+            } else {
+                verdict.className = 'verdict fair';
+                verdict.innerHTML = `✅ Dado parece <strong>justo</strong> (p = ${stats.pValue.toFixed(4)}). No se detecta sesgo significativo.`;
+            }
+
+            // Stats grid
+            document.getElementById('statsGrid').innerHTML = `
+                <div class="stat-item">
+                    <div class="stat-label">Tiradas</div>
+                    <div class="stat-value">${stats.n}</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">SSE</div>
+                    <div class="stat-value">${stats.sse.toFixed(2)}</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Chi-cuadrado</div>
+                    <div class="stat-value">${stats.chi2.toFixed(2)}</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Valor p</div>
+                    <div class="stat-value" style="color: ${stats.pValue < 0.05 ? 'var(--red)' : 'var(--green)'}">${stats.pValue.toFixed(4)}</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Grados libertad</div>
+                    <div class="stat-value">${stats.df}</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Esperado/cara</div>
+                    <div class="stat-value">${stats.expected.toFixed(1)}</div>
+                </div>
+            `;
+
+            // Chart
+            drawChart(stats);
+
+            // Face table
+            const tbody = document.getElementById('faceTableBody');
+            tbody.innerHTML = stats.faces.map(f => {
+                const maxObs = Math.max(...stats.faces.map(x => x.observed), stats.expected);
+                const barW = maxObs > 0 ? (f.observed / maxObs * 100) : 0;
+                const expW = maxObs > 0 ? (stats.expected / maxObs * 100) : 0;
+                const devColor = f.deviation > 0 ? 'var(--green)' : f.deviation < 0 ? 'var(--red)' : 'var(--text)';
+                return `<tr>
+                    <td><strong>${f.face}</strong></td>
+                    <td>${f.observed}</td>
+                    <td>${f.expected.toFixed(1)}</td>
+                    <td style="color:${devColor}">${f.deviation > 0 ? '+' : ''}${f.deviation.toFixed(1)}</td>
+                    <td>${stats.n > 0 ? `${(f.ci_lo * 100).toFixed(1)}% - ${(f.ci_hi * 100).toFixed(1)}%` : '—'}</td>
+                    <td style="width:120px">
+                        <div class="face-bar" style="width:${barW}%"></div>
+                        <div class="face-bar-expected" style="width:${expW}%"></div>
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+
+        function drawChart(stats) {
+            const canvas = document.getElementById('chart');
+            const ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            canvas.style.width = rect.width + 'px';
+            canvas.style.height = rect.height + 'px';
+            ctx.scale(dpr, dpr);
+
+            const w = rect.width;
+            const h = rect.height;
+            const pad = { top: 20, right: 20, bottom: 30, left: 40 };
+            const plotW = w - pad.left - pad.right;
+            const plotH = h - pad.top - pad.bottom;
+
+            ctx.clearRect(0, 0, w, h);
+
+            const maxVal = Math.max(...stats.faces.map(f => f.observed), stats.expected) * 1.15 || 1;
+            const barW = plotW / stats.faces.length;
+
+            // Expected line
+            const expY = pad.top + plotH - (stats.expected / maxVal) * plotH;
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.6)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(pad.left, expY);
+            ctx.lineTo(pad.left + plotW, expY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Expected label
+            ctx.fillStyle = 'rgba(251, 191, 36, 0.8)';
+            ctx.font = '10px system-ui';
+            ctx.textAlign = 'right';
+            ctx.fillText('esperado', pad.left + plotW, expY - 4);
+
+            // Bars
+            stats.faces.forEach((f, i) => {
+                const x = pad.left + i * barW + barW * 0.15;
+                const bw = barW * 0.7;
+                const bh = (f.observed / maxVal) * plotH;
+                const y = pad.top + plotH - bh;
+
+                // Bar gradient
+                const grad = ctx.createLinearGradient(x, y, x, y + bh);
+                grad.addColorStop(0, '#6c8cff');
+                grad.addColorStop(1, '#4a6ad4');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.roundRect(x, y, bw, bh, [3, 3, 0, 0]);
+                ctx.fill();
+
+                // Face label
+                ctx.fillStyle = 'var(--text-dim)';
+                ctx.fillStyle = '#8b8fa3';
+                ctx.font = '11px system-ui';
+                ctx.textAlign = 'center';
+                ctx.fillText(f.face, pad.left + i * barW + barW / 2, h - 8);
+
+                // Value on top
+                if (f.observed > 0) {
+                    ctx.fillStyle = '#e4e6f0';
+                    ctx.font = 'bold 10px system-ui';
+                    ctx.fillText(f.observed, pad.left + i * barW + barW / 2, y - 4);
+                }
+            });
+
+            // Y axis
+            ctx.strokeStyle = '#2e3345';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(pad.left, pad.top);
+            ctx.lineTo(pad.left, pad.top + plotH);
+            ctx.stroke();
+
+            // Y ticks
+            const yTicks = 5;
+            ctx.fillStyle = '#8b8fa3';
+            ctx.font = '10px system-ui';
+            ctx.textAlign = 'right';
+            for (let i = 0; i <= yTicks; i++) {
+                const val = Math.round(maxVal * i / yTicks);
+                const y = pad.top + plotH - (val / maxVal) * plotH;
+                ctx.fillText(val, pad.left - 6, y + 3);
+                if (i > 0) {
+                    ctx.strokeStyle = '#1e2130';
+                    ctx.beginPath();
+                    ctx.moveTo(pad.left, y);
+                    ctx.lineTo(pad.left + plotW, y);
+                    ctx.stroke();
+                }
+            }
+        }
+
+        // Resize chart
+        window.addEventListener('resize', () => {
+            if (rolls.length > 0) {
+                drawChart(computeStats());
+            }
+        });
+
+        // Init
+        update();
+    </script>
+</body>
+</html>
